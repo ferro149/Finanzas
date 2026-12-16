@@ -2,34 +2,39 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Finanzas</title>
-<meta name="theme-color" content="#1f5aa6">
-<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#3D68B3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Finanzas">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<style>
-  html, body { margin:0; height:100%; background:#f2f4f7; font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
-  #espera { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; color:#6b7684; text-align:center; padding:24px; }
-  #espera img { width:72px; height:72px; border-radius:18px; }
-  #espera a { color:#1f5aa6; font-weight:600; }
-  iframe { position:fixed; inset:0; width:100%; height:100%; border:0; background:transparent; }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- Se ve mientras carga la app; si la app no se puede mostrar acá, queda el enlace para abrirla directo. -->
-  <div id="espera">
-    <img src="icon-192.png" alt="">
-    <div>Cargando Finanzas…</div>
-    <div style="font-size:13px">¿No carga? <a id="directo" href="#" target="_blank" rel="noopener">Abrir la app directo</a></div>
+<header class="top">
+  <div class="top-in">
+    <div><h1>Finanzas</h1><div id="estado" class="estado">Cargando…</div></div>
+    <div class="top-btn"><select id="selMes" aria-label="Mes"></select><button class="b" id="bSync" aria-label="Actualizar">Actualizar</button><button class="b" id="bSet" aria-label="Ajustes">Ajustes</button></div>
   </div>
-  <iframe id="app" title="Finanzas" allow="clipboard-write"></iframe>
-<script>
-  // Dirección de tu app de Apps Script (la de "Implementar → Aplicación web").
-  const APP_URL = 'https://script.google.com/macros/s/AKfycbzIwHVBBsLeN6GIhfc0M8CnvhZfxjFGeiGAdxGJvy9q-Bm99ek2INaCW7ynTvV4WPMIeA/exec';
-  document.getElementById('directo').href = APP_URL;
-  document.getElementById('app').src = APP_URL;
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-</script>
+</header>
+<main class="wrap">
+<nav class="tabs">
+  <button data-t="resumen" class="on">Resumen</button>
+  <button data-t="gastos">Gastos</button>
+  <button data-t="presupuesto">Presupuesto</button>
+  <button data-t="transferencias">Transferir</button>
+  <button data-t="ahorros">Ahorros</button>
+  <button data-t="cuentas">Cuentas</button>
+</nav>
+<div id="carga" class="card note">Cargando…</div>
+<div id="vista"></div>
+</main>
+<div class="modal" id="modal"><div class="box" id="mbox"></div></div>
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
 </body>
 </html>

@@ -1,0 +1,14 @@
+Finanzas - app instalable (mismo formato que la cartera de retiro)
+
+Archivos de la app: index.html, style.css, app.js, sw.js, manifest.json, icon-192.png, icon-512.png.
+Se publican con GitHub Pages desde la raiz del repositorio.
+La direccion del servidor, la clave y tu nombre no estan en el codigo: se escriben una vez en la app (Ajustes).
+Para publicar una version nueva, cambiar VERSION en sw.js (por ejemplo finanzas-v3).
+
+Servidor (Apps Script ligado al Sheet "Finanzas App"): apps-script/Codigo.gs
+1. Pegar el contenido de apps-script/Codigo.gs en el archivo Código.gs del proyecto de Apps Script.
+2. Configuracion del proyecto (engranaje) -> Propiedades de la secuencia de comandos -> agregar CLAVE con la clave que quieras.
+3. Implementar -> Gestionar implementaciones -> editar la implementacion actual -> Version: nueva.
+   Ejecutar como: Yo. Quien tiene acceso: Cualquier persona. (La direccion /exec no cambia.)
+4. En la app: Ajustes -> pegar la direccion /exec, la clave y tu nombre.
+Cuando la app nueva ande bien, se puede borrar el archivo Index del proyecto de Apps Script (era la app vieja).
