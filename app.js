@@ -8,14 +8,14 @@ const fU = new Intl.NumberFormat('es-AR', { style:'currency', currency:'USD', mi
 const fE = new Intl.NumberFormat('es-AR', { style:'currency', currency:'EUR', minimumFractionDigits:2 });
 const fP = new Intl.NumberFormat('es-AR', { maximumFractionDigits:1 });
 const fN = new Intl.NumberFormat('es-AR', { minimumFractionDigits:2, maximumFractionDigits:2 });
-/* Ojito: oculta todos los montos en dólares (queda guardado en este dispositivo). fmtN se usa solo para US$. */
+/* Ojito: oculta todos los importes, en pesos, dólares y euros (queda guardado en este dispositivo). */
 let OCULTO = false; try { OCULTO = localStorage.getItem('finanzas_oculto') === '1'; } catch (e) {}
 const fmtN = v => OCULTO ? '••••' : fN.format(Number(v) || 0);
-const fmt = (v, mon) => mon === 'USD' && OCULTO ? 'US$ ••••' : (mon === 'USD' ? fU : mon === 'EUR' ? fE : fA).format(Number(v) || 0);
+const fmt = (v, mon) => OCULTO ? (mon === 'USD' ? 'US$' : mon === 'EUR' ? '€' : '$') + ' ••••' : (mon === 'USD' ? fU : mon === 'EUR' ? fE : fA).format(Number(v) || 0);
 const num = v => (v === '' || v === null || v === undefined) ? null : Number(v);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const signo = v => (v > 0 ? '+' : '');
-const signoU = v => (OCULTO ? '' : signo(v));   // signo de un monto en US$
+const signo = v => (v > 0 && !OCULTO ? '+' : '');
+const signoU = signo;
 
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.remove('on'));
@@ -783,7 +783,7 @@ function aplicarOculto() {
   document.body.classList.toggle('ocul', OCULTO);
   const b = document.getElementById('bEye');
   b.innerHTML = OCULTO ? OJO_NO : OJO;
-  b.setAttribute('aria-label', OCULTO ? 'Mostrar montos en dólares' : 'Ocultar montos en dólares');
+  b.setAttribute('aria-label', OCULTO ? 'Mostrar importes' : 'Ocultar importes');
   b.title = b.getAttribute('aria-label');
 }
 document.getElementById('bEye').onclick = () => { OCULTO = !OCULTO; try { localStorage.setItem('finanzas_oculto', OCULTO ? '1' : '0'); } catch (e) {} aplicarOculto(); render(); };

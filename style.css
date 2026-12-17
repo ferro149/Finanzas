@@ -110,7 +110,7 @@ td{white-space:normal}
   body{font-size:14px}.wrap{padding:10px 10px 60px}.card{padding:14px 12px}
   td,th{padding:7px 3px}.item .nums{font-size:12px;gap:6px}
 }
-body.ocul #iPres{-webkit-text-security:disc;text-security:disc}
+body.ocul #iPres,body.ocul input.real{-webkit-text-security:disc;text-security:disc}
 .top-in{flex-wrap:nowrap}
 .top-in>div:first-child{min-width:0}
 .top-btn{align-items:center;flex:none}
