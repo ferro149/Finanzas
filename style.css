@@ -109,8 +109,10 @@ td{white-space:normal}
 @media(max-width:560px){
   body{font-size:14px}.wrap{padding:10px 10px 60px}.card{padding:14px 12px}
   td,th{padding:7px 3px}.item .nums{font-size:12px;gap:6px}
-  .top-btn button.b{padding:6px 11px}
 }
 body.ocul #iPres{-webkit-text-security:disc;text-security:disc}
-.top-in{flex-wrap:wrap}
-.top-btn{flex-wrap:wrap;justify-content:flex-end}
+.top-in{flex-wrap:nowrap}
+.top-in>div:first-child{min-width:0}
+.top-btn{align-items:center;flex:none}
+button.b.ic{width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:560px){.top-in{padding:8px 12px}h1{font-size:18px}.top-btn{gap:5px}.top-btn select{padding:6px 8px}}
