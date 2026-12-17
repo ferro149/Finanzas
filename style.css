@@ -111,3 +111,6 @@ td{white-space:normal}
   td,th{padding:7px 3px}.item .nums{font-size:12px;gap:6px}
   .top-btn button.b{padding:6px 11px}
 }
+body.ocul #iPres{-webkit-text-security:disc;text-security:disc}
+.top-in{flex-wrap:wrap}
+.top-btn{flex-wrap:wrap;justify-content:flex-end}

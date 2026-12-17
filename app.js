@@ -8,11 +8,14 @@ const fU = new Intl.NumberFormat('es-AR', { style:'currency', currency:'USD', mi
 const fE = new Intl.NumberFormat('es-AR', { style:'currency', currency:'EUR', minimumFractionDigits:2 });
 const fP = new Intl.NumberFormat('es-AR', { maximumFractionDigits:1 });
 const fN = new Intl.NumberFormat('es-AR', { minimumFractionDigits:2, maximumFractionDigits:2 });
-const fmtN = v => fN.format(Number(v) || 0);
-const fmt = (v, mon) => (mon === 'USD' ? fU : mon === 'EUR' ? fE : fA).format(Number(v) || 0);
+/* Ojito: oculta todos los montos en dólares (queda guardado en este dispositivo). fmtN se usa solo para US$. */
+let OCULTO = false; try { OCULTO = localStorage.getItem('finanzas_oculto') === '1'; } catch (e) {}
+const fmtN = v => OCULTO ? '••••' : fN.format(Number(v) || 0);
+const fmt = (v, mon) => mon === 'USD' && OCULTO ? 'US$ ••••' : (mon === 'USD' ? fU : mon === 'EUR' ? fE : fA).format(Number(v) || 0);
 const num = v => (v === '' || v === null || v === undefined) ? null : Number(v);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const signo = v => (v > 0 ? '+' : '');
+const signoU = v => (OCULTO ? '' : signo(v));   // signo de un monto en US$
 
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.remove('on'));
@@ -80,7 +83,7 @@ function setEstado() {
   else if (!enLinea) { txt = 'Sin conexión' + (cola.length ? ' · ' + cola.length + ' cambio' + (cola.length > 1 ? 's' : '') + ' sin enviar' : ' · datos guardados en este dispositivo'); mal = !!cola.length; }
   else if (cola.length) txt = 'Enviando ' + cola.length + ' cambio' + (cola.length > 1 ? 's' : '') + '…';
   else if (leyendo) txt = 'Actualizando…';
-  else if (ultSync) txt = 'Sincronizado ' + ultSync.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  else if (ultSync) txt = 'Sincronizado ' + ultSync.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
   else txt = 'Datos guardados en este dispositivo';
   el.textContent = txt; el.className = 'estado' + (mal ? ' mal' : '');
 }
@@ -516,9 +519,9 @@ function vAhorros() {
     <tr><th>Meta</th><th class="n">Anterior</th><th class="n">Ahorro</th><th class="n">Nuevo</th></tr>
     ${sm.map(s => `<tr><td><b>${esc(s.meta)}</b><div class="mut">${esc(s.cuenta)}</div></td>
       <td class="n">${fmtN(s.anterior)}</td>
-      <td class="n ${s.aAhorrar < 0 ? 'neg' : 'pos'}">${signo(s.aAhorrar)}${fmtN(s.aAhorrar)}${s.manualMes ? `<div class="mut">extra ${signo(s.manualMes)}${fmtN(s.manualMes)}</div>` : ''}</td>
+      <td class="n ${s.aAhorrar < 0 ? 'neg' : 'pos'}">${signoU(s.aAhorrar)}${fmtN(s.aAhorrar)}${s.manualMes ? `<div class="mut">extra ${signoU(s.manualMes)}${fmtN(s.manualMes)}</div>` : ''}</td>
       <td class="n"><b>${fmtN(s.nuevo)}</b></td></tr>`).join('')}
-    <tr class="tot"><td>Total</td><td class="n">${fmtN(tot('anterior'))}</td><td class="n">${signo(tot('aAhorrar'))}${fmtN(tot('aAhorrar'))}</td><td class="n">${fmtN(tot('nuevo'))}</td></tr>
+    <tr class="tot"><td>Total</td><td class="n">${fmtN(tot('anterior'))}</td><td class="n">${signoU(tot('aAhorrar'))}${fmtN(tot('aAhorrar'))}</td><td class="n">${fmtN(tot('nuevo'))}</td></tr>
   </table>
   <div class="mut" style="margin-top:6px">Saldo anterior = cierre del mes previo. ${st === 'pendiente' ? 'El saldo nuevo es una proyección hasta que confirmes el aporte.' : st === 'cambio' ? 'Cambiaron montos del mes después de confirmar: actualizá el aporte.' : ''}</div>
   <div class="acc">${boton}</div></div>
@@ -588,7 +591,7 @@ function marcarTransf(key, on) {
 function confirmarAporte() {
   const sm = saldosMetas();
   const aportes = sm.map(s => ({ meta: s.meta, usd: Math.round(s.aAhorrar * 100) / 100 }));
-  const texto = sm.map(s => s.meta + ': ' + signo(s.aAhorrar) + fmt(s.aAhorrar, 'USD')).join('\n');
+  const texto = sm.map(s => s.meta + ': ' + signoU(s.aAhorrar) + fmt(s.aAhorrar, 'USD')).join('\n');
   confirmar('Confirmar el aporte de ' + D.mes, texto, () => {
     const mes = D.mes;
     aportes.forEach(a => {
@@ -774,6 +777,17 @@ function borrarMov(tipo, id) {
 document.getElementById('selMes').onchange = e => cargar(e.target.value);
 document.getElementById('bSync').onclick = () => { estadoClave = false; refrescar(); };
 document.getElementById('bSet').onclick = modalAjustes;
+const OJO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+const OJO_NO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+function aplicarOculto() {
+  document.body.classList.toggle('ocul', OCULTO);
+  const b = document.getElementById('bEye');
+  b.innerHTML = OCULTO ? OJO_NO : OJO;
+  b.setAttribute('aria-label', OCULTO ? 'Mostrar montos en dólares' : 'Ocultar montos en dólares');
+  b.title = b.getAttribute('aria-label');
+}
+document.getElementById('bEye').onclick = () => { OCULTO = !OCULTO; try { localStorage.setItem('finanzas_oculto', OCULTO ? '1' : '0'); } catch (e) {} aplicarOculto(); render(); };
+aplicarOculto();
 window.addEventListener('online', () => { enLinea = true; refrescar(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !ocupado()) refrescar(); });
 (() => {
