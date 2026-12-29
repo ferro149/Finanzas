@@ -47,6 +47,7 @@ const ACCIONES = {
   confirmarAporte: (...a) => confirmarAporte(...a),
   agregarCuenta: (...a) => agregarCuenta(...a),
   eliminarCuenta: (...a) => eliminarCuenta(...a),
+  editarCuenta: (...a) => editarCuenta(...a),
   guardarMovimiento: (...a) => guardarMovimiento(...a),
   borrarMovimiento: (...a) => borrarMovimiento(...a)
 };
@@ -642,7 +643,7 @@ function renombrarMeta_(viejo, nuevo) {
   }
 }
 
-/* ---------- Cuentas: alta y baja ---------- */
+/* ---------- Cuentas: alta, edición y baja ---------- */
 
 function agregarCuenta(c) {
   return conLock_(() => {
@@ -655,6 +656,42 @@ function agregarCuenta(c) {
     hoja_(HOJAS.CUENTAS).appendRow([nombre, c.moneda, c.tipo || '', c.saldo === '' || c.saldo === undefined ? '' : Number(c.saldo), new Date(), '']);
     return nombre;
   });
+}
+
+/**
+ * c = { anterior, cuenta, moneda, tipo, saldo }
+ * Si cambia el nombre, se renombra también en los movimientos de la cuenta y en las metas.
+ */
+function editarCuenta(c) {
+  return conLock_(() => {
+    const anterior = String(c.anterior || '');
+    const nombre = norm_(c.cuenta);
+    if (!nombre) throw new Error('Poné un nombre para la cuenta');
+    if (['USD', 'EUR', 'ARS'].indexOf(c.moneda) < 0) throw new Error('Moneda inválida');
+    const cuentas = leer_(HOJAS.CUENTAS);
+    const otra = cuentas.find(x => norm_(x.Cuenta) === nombre);
+    let fila = cuentas.find(x => x.Cuenta === anterior);
+    if (!fila && otra) fila = otra; // ya se había renombrado en un envío anterior
+    if (!fila) throw new Error('No encontré la cuenta ' + anterior);
+    if (otra && otra._fila !== fila._fila) throw new Error('Ya existe una cuenta llamada ' + nombre);
+    const campos = { Cuenta: nombre, Moneda: c.moneda, Tipo: c.tipo || '',
+      'Saldo inicial': c.saldo === '' || c.saldo === undefined || c.saldo === null ? '' : Number(c.saldo) };
+    const sh = hoja_(HOJAS.CUENTAS), h = encabezados_(HOJAS.CUENTAS);
+    Object.keys(campos).forEach(k => { const j = h.indexOf(k); if (j >= 0) sh.getRange(fila._fila, j + 1).setValue(campos[k]); });
+    if (fila.Cuenta !== nombre) {
+      renombrarColumna_(HOJAS.MOV, 'Cuenta', fila.Cuenta, nombre);
+      renombrarColumna_(HOJAS.METAS, 'Cuenta', fila.Cuenta, nombre);
+    }
+    return nombre;
+  });
+}
+
+function renombrarColumna_(hoja, col, viejo, nuevo) {
+  const sh = hoja_(hoja), j = encabezados_(hoja).indexOf(col);
+  if (j < 0 || sh.getLastRow() < 2) return;
+  const r = sh.getRange(2, j + 1, sh.getLastRow() - 1, 1);
+  const v = r.getValues();
+  if (v.some(x => x[0] === viejo)) r.setValues(v.map(x => [x[0] === viejo ? nuevo : x[0]]));
 }
 
 function eliminarCuenta(nombre) {

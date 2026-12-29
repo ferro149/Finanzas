@@ -532,10 +532,11 @@ function vAhorros() {
       : filaMov('ahorro', a, a.Meta, a['Importe USD'], 'USD')).join('') || '<tr><td class="mut">Sin movimientos este mes.</td></tr>'}</table></div>`;
 }
 
-function filaMov(tipo, m, cuenta, imp, mon) {
-  return `<tr><td style="width:50px" class="mut">${esc(String(m.Fecha).slice(8, 10) + '/' + String(m.Fecha).slice(5, 7))}</td>
+function filaMov(tipo, m, cuenta, imp, mon, saldo) {
+  const f = String(m.Fecha);
+  return `<tr><td style="width:50px" class="mut">${esc(f.slice(8, 10) + '/' + f.slice(5, 7))}${saldo !== undefined ? '<br>' + esc(f.slice(0, 4)) : ''}</td>
     <td>${esc(cuenta)}<div class="mut">${esc(m['Descripción'])}</div></td>
-    <td class="n ${imp < 0 ? 'neg' : 'pos'}">${fmt(imp, mon)}</td>
+    <td class="n"><span class="${imp < 0 ? 'neg' : 'pos'}">${fmt(imp, mon)}</span>${saldo !== undefined ? `<div class="mut" title="Saldo de ${esc(cuenta)} después de este movimiento">Saldo ${fmt(saldo, mon)}</div>` : ''}</td>
     <td class="n" style="width:64px"><button class="ico" onclick="modalMov('${tipo}','${m.ID}')">✏️</button><button class="ico" onclick="borrarMov('${tipo}','${m.ID}')">🗑️</button></td></tr>`;
 }
 
@@ -549,13 +550,60 @@ function vCuentas() {
     ${cs.map(c => `<tr><td><b>${esc(c.Cuenta)}</b><div class="mut">${esc(c.Tipo)} · ${esc(c.Moneda)}</div></td>
       <td class="n">${c.saldo === null ? '<span class="mut">sin cargar</span>' : fmt(c.saldo, c.Moneda)}</td>
       <td class="n">${c.usd === null ? '—' : fmtN(c.usd)}</td>
-      <td class="n" style="width:36px"><button class="ico" title="Eliminar cuenta" onclick="eliminarCuenta('${esc(c.Cuenta)}')">🗑️</button></td></tr>`).join('')}
+      <td class="n" style="width:64px"><button class="ico" title="Editar cuenta" onclick="modalCuenta('${esc(c.Cuenta)}')">✏️</button><button class="ico" title="Eliminar cuenta" onclick="eliminarCuenta('${esc(c.Cuenta)}')">🗑️</button></td></tr>`).join('')}
     <tr class="tot"><td>Total</td><td></td><td class="n">${fmt(total, 'USD')}</td><td></td></tr>
   </table>
   <div class="mut" style="margin-top:6px">EUR → US$: ${D.eurusd ? Number(D.eurusd).toFixed(4).replace('.', ',') + ' (cotización del día)' : 'sin cotización'}.${faltan ? ' Hay cuentas sin saldo inicial: se cargan en la pestaña Cuentas del Sheet.' : ''}</div></div>
-  <div class="card"><h2>Movimientos <button class="btn sm" onclick="modalMov('cuenta')">➕ Agregar</button></h2><table>
-    ${D.movimientos.slice(-20).reverse().map(m => filaMov('cuenta', m, m.Cuenta, m.Importe, monDe(m.Cuenta))).join('') || '<tr><td class="mut">Sin movimientos.</td></tr>'}
-  </table></div>`;
+  ${cardMovCuentas(monDe)}`;
+}
+
+/* Movimientos de cuentas: filtros, orden por fecha y saldo de la cuenta después de cada movimiento */
+const FMOV = { cuenta: '', moneda: '', periodo: '', orden: 'desc', todos: false };
+const MESES_TXT = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function filtroMov(k, v) { FMOV[k] = v; if (k !== 'todos') FMOV.todos = false; render(); }
+function saldosAcumulados() {
+  // Para cada cuenta: saldo inicial + movimientos en orden de fecha (a igual fecha, en el orden en que se cargaron)
+  const out = {};
+  const orden = D.movimientos.map((m, i) => ({ m, i })).sort((a, b) => String(a.m.Fecha).localeCompare(String(b.m.Fecha)) || a.i - b.i);
+  const acc = {};
+  D.cuentas.forEach(c => acc[c.Cuenta] = num(c['Saldo inicial']) || 0);
+  orden.forEach(({ m }) => {
+    acc[m.Cuenta] = (acc[m.Cuenta] || 0) + (Number(m.Importe) || 0);
+    out[m.ID] = acc[m.Cuenta];
+  });
+  return out;
+}
+function cardMovCuentas(monDe) {
+  const sal = saldosAcumulados();
+  const cuentas = D.cuentas.map(c => c.Cuenta);
+  const monedas = [...new Set(D.cuentas.map(c => c.Moneda).filter(Boolean))];
+  const meses = [...new Set(D.movimientos.map(m => String(m.Fecha).slice(0, 7)).filter(x => /^\d{4}-\d{2}$/.test(x)))].sort().reverse();
+  const anios = [...new Set(meses.map(x => x.slice(0, 4)))];
+  const nomMes = x => MESES_TXT[Number(x.slice(5, 7)) - 1] + ' ' + x.slice(0, 4);
+  const lista = D.movimientos.map((m, i) => ({ m, i })).filter(({ m }) =>
+    (!FMOV.cuenta || m.Cuenta === FMOV.cuenta) &&
+    (!FMOV.moneda || monDe(m.Cuenta) === FMOV.moneda) &&
+    (!FMOV.periodo || String(m.Fecha).indexOf(FMOV.periodo) === 0));
+  const dir = FMOV.orden === 'asc' ? 1 : -1;
+  lista.sort((a, b) => dir * (String(a.m.Fecha).localeCompare(String(b.m.Fecha)) || a.i - b.i));
+  const LIM = 50, ver = FMOV.todos ? lista : lista.slice(0, LIM);
+  const monsLista = [...new Set(lista.map(({ m }) => monDe(m.Cuenta)))];
+  const total = monsLista.length === 1 ? lista.reduce((a, { m }) => a + (Number(m.Importe) || 0), 0) : null;
+  const sel = (k, opciones, todos) => `<select class="inp" onchange="filtroMov('${k}', this.value)">${todos === null ? '' : `<option value="">${todos}</option>`}${opciones.map(o => `<option value="${esc(o[0])}" ${o[0] === FMOV[k] ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
+  const hayFiltro = FMOV.cuenta || FMOV.moneda || FMOV.periodo;
+  return `<div class="card"><h2>Movimientos <button class="btn sm" onclick="modalMov('cuenta')">➕ Agregar</button></h2>
+    <div class="filtros">
+      ${sel('cuenta', cuentas.map(c => [c, c]), 'Todas las cuentas')}
+      ${sel('moneda', monedas.map(c => [c, c]), 'Todas las monedas')}
+      ${sel('periodo', anios.flatMap(a => [[a, 'Todo ' + a]].concat(meses.filter(x => x.slice(0, 4) === a).map(x => [x, nomMes(x)]))), 'Todos los períodos')}
+      ${sel('orden', [['desc', 'Más nuevos primero'], ['asc', 'Más viejos primero']], null)}
+      ${hayFiltro ? `<button class="btn sec2 sm" onclick="Object.assign(FMOV,{cuenta:'',moneda:'',periodo:'',todos:false});render()">Limpiar</button>` : ''}
+    </div>
+    <table>
+    ${ver.map(({ m }) => filaMov('cuenta', m, m.Cuenta, m.Importe, monDe(m.Cuenta), sal[m.ID])).join('') || `<tr><td class="mut">${hayFiltro ? 'No hay movimientos con estos filtros.' : 'Sin movimientos.'}</td></tr>`}
+    ${lista.length ? `<tr class="tot"><td colspan="2">${lista.length} movimiento${lista.length === 1 ? '' : 's'}</td><td class="n">${total === null ? '<span class="mut">varias monedas</span>' : fmt(total, monsLista[0])}</td><td></td></tr>` : ''}
+  </table>
+  ${lista.length > ver.length ? `<div style="text-align:center;margin-top:8px"><button class="btn sec2 sm" onclick="filtroMov('todos', true)">Mostrar los ${lista.length} movimientos</button></div>` : ''}</div>`;
 }
 
 /* ---------- Acciones ---------- */
@@ -739,20 +787,37 @@ function guardarMeta(anterior) {
   toast(anterior ? 'Meta guardada' : 'Meta ' + nombre + ' creada');
 }
 
-function modalCuenta() {
-  abrir(`<h2>Nueva cuenta</h2>
-    <label>Nombre</label><input id="cN" placeholder="Ej: BRUBANK">
-    <label>Moneda</label><select id="cM"><option value="USD">Dólares (US$)</option><option value="ARS">Pesos ($)</option><option value="EUR">Euros (€)</option></select>
-    <label>Tipo (opcional)</label><input id="cT" placeholder="Ej: Banco, Billetera, Inversión">
-    <label>Saldo actual</label><input id="cS" type="number" step="0.01" inputmode="decimal" placeholder="0">
-    <div class="acc"><button class="btn sec2" onclick="cerrar()">Cancelar</button><button class="btn" onclick="guardarCuenta()">Crear</button></div>`);
+function modalCuenta(nombre) {
+  const c = nombre ? (D.cuentas.find(x => x.Cuenta === nombre) || {}) : {};
+  const mon = [['USD', 'Dólares (US$)'], ['ARS', 'Pesos ($)'], ['EUR', 'Euros (€)']];
+  const tieneMovs = nombre && D.movimientos.some(m => m.Cuenta === nombre);
+  abrir(`<h2>${nombre ? 'Editar cuenta' : 'Nueva cuenta'}</h2>
+    <label>Nombre</label><input id="cN" placeholder="Ej: BRUBANK" value="${esc(c.Cuenta || '')}">
+    <label>Moneda</label><select id="cM">${mon.map(o => `<option value="${o[0]}" ${o[0] === c.Moneda ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
+    <label>Tipo (opcional)</label><input id="cT" placeholder="Ej: Banco, Billetera, Inversión" value="${esc(c.Tipo || '')}">
+    <label>${nombre ? 'Saldo inicial' : 'Saldo actual'}</label><input id="cS" type="number" step="0.01" inputmode="decimal" placeholder="0" value="${c['Saldo inicial'] ?? ''}">
+    ${nombre ? `<div class="mut">El saldo inicial es lo que tenía la cuenta antes de los movimientos cargados en la app.${tieneMovs ? ' Si cambiás el nombre, se actualiza también en sus movimientos y en las metas.' : ''}</div>` : ''}
+    <div class="acc"><button class="btn sec2" onclick="cerrar()">Cancelar</button><button class="btn" onclick="guardarCuenta('${esc(nombre || '')}')">${nombre ? 'Guardar' : 'Crear'}</button></div>`);
 }
-function guardarCuenta() {
+function guardarCuenta(anterior) {
   const c = { cuenta: val('cN').trim(), moneda: val('cM'), tipo: val('cT').trim(), saldo: val('cS') };
   if (!c.cuenta) return toast('Poné un nombre');
   const nombre = c.cuenta.toUpperCase();
-  if (D.cuentas.some(x => normTxt(x.Cuenta) === nombre)) return toast('Ya existe una cuenta llamada ' + nombre);
+  if (D.cuentas.some(x => normTxt(x.Cuenta) === nombre && x.Cuenta !== anterior)) return toast('Ya existe una cuenta llamada ' + nombre);
   cerrar();
+  if (anterior) {
+    const local = D.cuentas.find(x => x.Cuenta === anterior);
+    if (local) Object.assign(local, { Cuenta: nombre, Moneda: c.moneda, Tipo: c.tipo, 'Saldo inicial': c.saldo === '' ? '' : Number(c.saldo) });
+    if (anterior !== nombre) {
+      D.movimientos.forEach(m => { if (m.Cuenta === anterior) m.Cuenta = nombre; });
+      D.metas.forEach(m => { if (m.Cuenta === anterior) m.Cuenta = nombre; });
+      if (FMOV.cuenta === anterior) FMOV.cuenta = nombre;
+    }
+    render();
+    c.anterior = anterior; c.cuenta = nombre;
+    enviar('editarCuenta', [c]); toast('Cuenta guardada');
+    return;
+  }
   D.cuentas.push({ Cuenta: nombre, Moneda: c.moneda, Tipo: c.tipo, 'Saldo inicial': c.saldo === '' ? '' : Number(c.saldo) });
   render();
   c.nuevo = true;
@@ -767,6 +832,7 @@ function eliminarCuenta(nombre) {
   confirmar('Eliminar cuenta', '¿Eliminar la cuenta ' + nombre + '? También se borran sus movimientos.', () => {
     D.cuentas = D.cuentas.filter(x => x.Cuenta !== nombre);
     D.movimientos = D.movimientos.filter(m => m.Cuenta !== nombre);
+    if (FMOV.cuenta === nombre) FMOV.cuenta = '';
     render();
     enviar('eliminarCuenta', [nombre]); toast('Cuenta eliminada');
   }, 'Eliminar', true);
