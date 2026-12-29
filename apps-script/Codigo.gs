@@ -611,10 +611,18 @@ function guardarMeta(m) {
     }
     if (fila) {
       const sh = hoja_(HOJAS.METAS), h = encabezados_(HOJAS.METAS);
-      Object.keys(campos).forEach(k => { const j = h.indexOf(k); if (j >= 0) sh.getRange(fila._fila, j + 1).setValue(campos[k]); });
+      // Solo se escriben las celdas que cambian (así no chocan con validaciones de celdas que no se tocaron)
+      Object.keys(campos).forEach(k => {
+        const j = h.indexOf(k);
+        if (j < 0) return;
+        const antes = fila[k], ahora = campos[k];
+        const igual = typeof ahora === 'number' ? Math.abs((Number(antes) || 0) - ahora) < 1e-9 : String(antes === undefined ? '' : antes) === ahora;
+        if (!igual) sh.getRange(fila._fila, j + 1).setValue(ahora);
+      });
       if (fila.Meta !== nombre) renombrarMeta_(fila.Meta, nombre);
     }
-    hoja_(HOJAS.METAS).getRange(2, encabezados_(HOJAS.METAS).indexOf('% del ahorro') + 1, Math.max(1, hoja_(HOJAS.METAS).getLastRow() - 1), 1).setNumberFormat('0%');
+    const jp = encabezados_(HOJAS.METAS).indexOf('% del ahorro');
+    if (jp >= 0 && hoja_(HOJAS.METAS).getLastRow() > 1) hoja_(HOJAS.METAS).getRange(2, jp + 1, hoja_(HOJAS.METAS).getLastRow() - 1, 1).setNumberFormat('0%');
     return nombre;
   });
 }
