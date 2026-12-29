@@ -105,10 +105,18 @@ function guardarCache() {
   meses.forEach(m => guardar[m] = CACHE[m]);
   lsSet(LS_DATA, { mes: D.mes, meses: guardar });
 }
-/** No redibujar mientras escribís en un campo o hay una ventana abierta: se hace al salir. */
-function ocupado() { return document.getElementById('modal').classList.contains('on') || /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || ''); }
+/** No redibujar mientras escribís en un campo, hay una ventana abierta o tenés el dedo apoyado en un botón: se hace después.
+   Lo del dedo importa: al tocar "Guardar gasto" el campo pierde el foco antes del clic; si en ese momento se redibujaba,
+   el botón se reemplazaba bajo el dedo, el clic se perdía y los campos quedaban vacíos sin guardar nada. */
+let PULSANDO = false, tPulsa = 0;
+function ocupado() { return PULSANDO || document.getElementById('modal').classList.contains('on') || /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || ''); }
 function pintar() { if (ocupado()) { RENDER_PEND = true; return; } RENDER_PEND = false; render(); }
-document.addEventListener('focusout', () => setTimeout(() => { if (RENDER_PEND && !ocupado()) pintar(); }, 0));
+function pintarPendiente() { if (RENDER_PEND && !ocupado()) pintar(); }
+document.addEventListener('focusout', () => setTimeout(pintarPendiente, 0));
+document.addEventListener('pointerdown', () => { PULSANDO = true; clearTimeout(tPulsa); }, true);
+['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, () => {
+  clearTimeout(tPulsa); tPulsa = setTimeout(() => { PULSANDO = false; pintarPendiente(); }, 400);   // deja pasar el clic primero
+}, true));
 
 function opcionesMes(d) { document.getElementById('selMes').innerHTML = d.meses.map(m => `<option ${m === d.mes ? 'selected' : ''}>${m}</option>`).join(''); }
 function mostrar(d) {
@@ -340,6 +348,8 @@ function catDeItem(i) { return i['En gastos'] === true; }
 function categorias() { return D.items.filter(i => i['En gastos'] === true); }
 const hoyISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 let ULT_CAT = '', ULT_FEC = '';
+/** Lo que vas escribiendo en "Cargar gasto": si la pantalla se redibuja (llegan datos nuevos), no se pierde. */
+let BORR = { imp: '', des: '' };
 
 function vGastos() {
   const cats = categorias();
@@ -357,10 +367,10 @@ function vGastos() {
   return `<div class="card"><h2>Cargar gasto</h2>
     <label class="mut">Categoría</label><select class="inp" id="gCat" onchange="ULT_CAT=this.value">${cats.map(c => `<option value="${esc(normTxt(c['Ítem']))}" ${normTxt(c['Ítem']) === sel ? 'selected' : ''}>${esc(c['Ítem'])}</option>`).join('')}</select>
     <div class="fila" style="margin-top:8px">
-      <div class="campo"><label>Importe ($)</label><input class="inp" id="gImp" type="number" step="0.01" inputmode="decimal" placeholder="0"></div>
+      <div class="campo"><label>Importe ($)</label><input class="inp" id="gImp" type="number" step="0.01" inputmode="decimal" placeholder="0" value="${esc(BORR.imp)}" oninput="BORR.imp=this.value"></div>
       <div class="campo"><label>Fecha</label><input class="inp" id="gFec" type="date" value="${fec}" onchange="ULT_FEC=this.value"></div>
     </div>
-    <div class="campo" style="margin-top:8px"><label>Descripción (opcional)</label><input class="inp" id="gDes" placeholder="Ej: compra semanal"></div>
+    <div class="campo" style="margin-top:8px"><label>Descripción (opcional)</label><input class="inp" id="gDes" placeholder="Ej: compra semanal" value="${esc(BORR.des)}" oninput="BORR.des=this.value"></div>
     <div class="acc"><button class="btn" onclick="guardarGasto()">Guardar gasto</button></div></div>
   <div class="card"><h2>Gastado vs. presupuestado <span class="mut">${D.mes}</span></h2>
     ${resumen.map(r => `<div class="cat"><div class="t"><span>${esc(r.nombre)}</span><span>${fmt(r.gast)} <span class="mut">/ ${fmt(r.pres)}</span></span></div>
@@ -391,7 +401,7 @@ function guardarGasto(id) {
   const g = { id: id || uid(), categoria: val(pre + 'Cat'), importe: val(pre + 'Imp'), fecha: val(pre + 'Fec') || hoyISO(), descripcion: val(pre + 'Des').trim() };
   if (!id) g.nuevo = true;
   if (!(Number(g.importe) > 0)) return toast('Poné un importe');
-  if (id) cerrar();
+  if (id) cerrar(); else BORR = { imp: '', des: '' };
   ULT_CAT = id ? ULT_CAT : g.categoria; if (!id) ULT_FEC = g.fecha;
   const enMes = g.fecha.slice(0, 7) === D.mes;
   if (id) {
