@@ -361,7 +361,10 @@ function vGastos() {
     return { nombre: c['Ítem'], pres, gast, resta: pres - gast, pct: pres ? gast / pres * 100 : (gast ? 100 : 0) };
   });
   const tP = resumen.reduce((a, r) => a + r.pres, 0), tG = resumen.reduce((a, r) => a + r.gast, 0);
-  const lista = D.gastos.slice().sort((a, b) => String(b.Fecha).localeCompare(String(a.Fecha)) || String(b._t || '').localeCompare(String(a._t || '')));
+  const lista = listaGastos();
+  const hayFiltro = FGAS.cat || FGAS.texto;
+  const totLista = lista.reduce((a, g) => a + (Number(g.Importe) || 0), 0);
+  const selG = (k, opciones, todos) => `<select class="inp" onchange="filtroGas('${k}', this.value)">${todos === null ? '' : `<option value="">${todos}</option>`}${opciones.map(o => `<option value="${esc(o[0])}" ${o[0] === FGAS[k] ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
   const fec = ULT_FEC || (D.mes === hoyISO().slice(0, 7) ? hoyISO() : D.mes + '-01');
   const nombreCat = k => (cats.find(c => normTxt(c['Ítem']) === normTxt(k)) || {})['Ítem'] || k;
   return `<div class="card"><h2>Cargar gasto</h2>
@@ -379,12 +382,36 @@ function vGastos() {
     <div class="cat"><div class="t"><span>Total</span><span>${fmt(tG)} <span class="mut">/ ${fmt(tP)}</span></span></div>
       <div class="mut" style="margin-top:3px">${tP - tG < 0 ? `<b class="neg">Te pasaste ${fmt(tG - tP)}</b>` : `Quedan ${fmt(tP - tG)}`}</div></div>
   </div>
-  <div class="card"><h2>Gastos del mes <span class="mut">${lista.length}</span></h2><table>
+  <div class="card"><h2>Gastos del mes <span class="mut">${hayFiltro ? lista.length + ' de ' + D.gastos.length : lista.length}</span></h2>
+    ${D.gastos.length ? `<div class="filtros">
+      ${selG('cat', cats.map(c => [normTxt(c['Ítem']), c['Ítem']]), 'Todas las categorías')}
+      <input class="inp" type="search" placeholder="Buscar en descripción" value="${esc(FGAS.texto)}" onchange="filtroGas('texto', this.value)">
+      ${selG('orden', [['fecha-desc', 'Más nuevos primero'], ['fecha-asc', 'Más viejos primero'], ['imp-desc', 'Mayor importe primero'], ['imp-asc', 'Menor importe primero'], ['cat', 'Por categoría']], null)}
+      ${hayFiltro ? `<button class="btn sec2 sm" onclick="Object.assign(FGAS,{cat:'',texto:''});render()">Limpiar</button>` : ''}
+    </div>` : ''}<table>
     ${lista.map(g => `<tr><td style="width:50px" class="mut">${esc(String(g.Fecha).slice(8, 10) + '/' + String(g.Fecha).slice(5, 7))}</td>
       <td>${esc(nombreCat(g['Categoría']))}<div class="mut">${esc(g['Descripción'])}</div></td>
       <td class="n"><b>${fmt(g.Importe)}</b></td>
-      <td class="n" style="width:84px"><button class="lnk" onclick="modalGasto('${g.ID}')">Editar</button><button class="lnk" onclick="borrarGasto('${g.ID}')">Borrar</button></td></tr>`).join('') || '<tr><td class="mut">Todavía no cargaste gastos este mes.</td></tr>'}
+      <td class="n" style="width:84px"><button class="lnk" onclick="modalGasto('${g.ID}')">Editar</button><button class="lnk" onclick="borrarGasto('${g.ID}')">Borrar</button></td></tr>`).join('') || `<tr><td class="mut">${D.gastos.length ? 'No hay gastos con estos filtros.' : 'Todavía no cargaste gastos este mes.'}</td></tr>`}
+    ${hayFiltro && lista.length ? `<tr class="tot"><td colspan="2">${lista.length} gasto${lista.length === 1 ? '' : 's'}</td><td class="n">${fmt(totLista)}</td><td></td></tr>` : ''}
   </table></div>`;
+}
+
+/* Lista de gastos del mes: filtro por categoría y texto, y orden elegido */
+const FGAS = { cat: '', texto: '', orden: 'fecha-desc' };
+function filtroGas(k, v) { FGAS[k] = v; render(); }
+function listaGastos() {
+  const t = normTxt(FGAS.texto.trim());
+  const porFecha = (a, b) => String(a.Fecha).localeCompare(String(b.Fecha)) || String(a._t || '').localeCompare(String(b._t || ''));
+  const cmp = {
+    'fecha-desc': (a, b) => porFecha(b, a),
+    'fecha-asc': porFecha,
+    'imp-desc': (a, b) => (Number(b.Importe) || 0) - (Number(a.Importe) || 0) || porFecha(b, a),
+    'imp-asc': (a, b) => (Number(a.Importe) || 0) - (Number(b.Importe) || 0) || porFecha(b, a),
+    'cat': (a, b) => normTxt(a['Categoría']).localeCompare(normTxt(b['Categoría'])) || porFecha(b, a)
+  }[FGAS.orden] || ((a, b) => porFecha(b, a));
+  return D.gastos.filter(g => (!FGAS.cat || normTxt(g['Categoría']) === FGAS.cat) &&
+    (!t || normTxt(g['Descripción']).indexOf(t) >= 0 || normTxt(g['Categoría']).indexOf(t) >= 0)).sort(cmp);
 }
 
 /** Aplica localmente la regla del servidor: Pagado = suma de gastos; tilde al llegar al presupuesto. */
