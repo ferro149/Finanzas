@@ -516,12 +516,13 @@ function vAhorros() {
   const mesDe = a => String(a.ID).indexOf('A-') === 0 ? String(a.ID).slice(2, 9) : String(a.Fecha).slice(0, 7);
   const delMes = D.ahorros.filter(a => mesDe(a) === D.mes).sort((a, b) => String(b.Fecha).localeCompare(String(a.Fecha)));
   return `<div class="card"><h2>Metas de ahorro (US$) <button class="btn sm" onclick="modalMeta()">➕ Nueva meta</button></h2><table>
-    <tr><th>Meta</th><th class="n">Anterior</th><th class="n">Ahorro</th><th class="n">Nuevo</th></tr>
-    ${sm.map(s => `<tr><td><b>${esc(s.meta)}</b> <button class="ico" title="Editar meta" onclick="modalMeta('${esc(s.meta)}')">✏️</button><div class="mut">${esc(s.cuenta)}</div></td>
+    <tr><th>Meta</th><th class="n">Anterior</th><th class="n">Ahorro</th><th class="n">Nuevo</th><th></th></tr>
+    ${sm.map(s => `<tr><td><b>${esc(s.meta)}</b><div class="mut">${esc(s.cuenta)}</div></td>
       <td class="n">${fmtN(s.anterior)}</td>
       <td class="n ${s.aAhorrar < 0 ? 'neg' : 'pos'}">${signoU(s.aAhorrar)}${fmtN(s.aAhorrar)}${s.manualMes ? `<div class="mut">extra ${signoU(s.manualMes)}${fmtN(s.manualMes)}</div>` : ''}</td>
-      <td class="n"><b>${fmtN(s.nuevo)}</b></td></tr>`).join('')}
-    <tr class="tot"><td>Total</td><td class="n">${fmtN(tot('anterior'))}</td><td class="n">${signoU(tot('aAhorrar'))}${fmtN(tot('aAhorrar'))}</td><td class="n">${fmtN(tot('nuevo'))}</td></tr>
+      <td class="n"><b>${fmtN(s.nuevo)}</b></td>
+      <td class="n" style="width:36px"><button class="ico" title="Editar meta" onclick="modalMeta('${esc(s.meta)}')">✏️</button></td></tr>`).join('')}
+    <tr class="tot"><td>Total</td><td class="n">${fmtN(tot('anterior'))}</td><td class="n">${signoU(tot('aAhorrar'))}${fmtN(tot('aAhorrar'))}</td><td class="n">${fmtN(tot('nuevo'))}</td><td></td></tr>
   </table>
   <div class="mut" style="margin-top:6px">Saldo anterior = cierre del mes previo. ${st === 'pendiente' ? 'El saldo nuevo es una proyección hasta que confirmes el aporte.' : st === 'cambio' ? 'Cambiaron montos del mes después de confirmar: actualizá el aporte.' : ''}</div>
   <div class="acc">${boton}</div></div>
