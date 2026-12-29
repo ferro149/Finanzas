@@ -117,4 +117,4 @@ body.ocul #iPres,body.ocul input.real{-webkit-text-security:disc;text-security:d
 button.b.ic{width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center}
 @media(max-width:560px){.top-in{padding:8px 12px}h1{font-size:18px}.top-btn{gap:5px}.top-btn select{padding:6px 8px}}
 .filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:0 0 8px}
-.filtros select{font-size:13px;padding:6px 10px;border-radius:22px}
+.filtros select,.filtros input{font-size:13px;padding:6px 10px;border-radius:22px}
