@@ -39,6 +39,7 @@ const ACCIONES = {
   borrarItem: (...a) => borrarItem(...a),
   guardarMes: (...a) => guardarMes(...a),
   guardarPorcentaje: (...a) => guardarPorcentaje(...a),
+  guardarMeta: (...a) => guardarMeta(...a),
   marcarTransferido: (...a) => marcarTransferido(...a),
   crearMesSiguiente: (...a) => crearMesSiguiente(...a),
   guardarGasto: (...a) => guardarGasto(...a),
@@ -577,6 +578,68 @@ function confirmarAporte(mes, aportes) {
     });
     return true;
   });
+}
+
+/* ---------- Metas de ahorro: alta y edición ---------- */
+
+/**
+ * m = { anterior, meta, cuenta, pct, saldo, nuevo }
+ * anterior vacío = meta nueva. Si cambia el nombre, se renombra también en los movimientos
+ * de ahorro (incluidos los aportes confirmados) y en los pagos desde ahorros del presupuesto.
+ */
+function guardarMeta(m) {
+  return conLock_(() => {
+    const nombre = norm_(m.meta);
+    if (!nombre) throw new Error('Poné un nombre para la meta');
+    const pct = Number(m.pct) || 0;
+    if (pct < 0 || pct > 1) throw new Error('El porcentaje tiene que estar entre 0 y 100');
+    const campos = { Meta: nombre, Cuenta: String(m.cuenta || '').trim(), '% del ahorro': pct,
+      'Saldo inicial USD': m.saldo === '' || m.saldo === undefined || m.saldo === null ? 0 : Number(m.saldo) };
+    const metas = leer_(HOJAS.METAS);
+    const otra = metas.find(x => norm_(x.Meta) === nombre);
+    const anterior = String(m.anterior || '');
+    let fila = anterior ? metas.find(x => x.Meta === anterior) : null;
+    if (!anterior) {
+      if (otra && !m.nuevo) throw new Error('Ya existe una meta llamada ' + nombre);
+      if (!otra) agregar_(HOJAS.METAS, [campos]);
+      else fila = otra; // reintento de la misma alta: se actualiza
+    } else {
+      if (!fila && otra) fila = otra; // ya se había renombrado en un envío anterior
+      if (!fila) throw new Error('No encontré la meta ' + anterior);
+      if (otra && otra._fila !== fila._fila) throw new Error('Ya existe una meta llamada ' + nombre);
+    }
+    if (fila) {
+      const sh = hoja_(HOJAS.METAS), h = encabezados_(HOJAS.METAS);
+      Object.keys(campos).forEach(k => { const j = h.indexOf(k); if (j >= 0) sh.getRange(fila._fila, j + 1).setValue(campos[k]); });
+      if (fila.Meta !== nombre) renombrarMeta_(fila.Meta, nombre);
+    }
+    hoja_(HOJAS.METAS).getRange(2, encabezados_(HOJAS.METAS).indexOf('% del ahorro') + 1, Math.max(1, hoja_(HOJAS.METAS).getLastRow() - 1), 1).setNumberFormat('0%');
+    return nombre;
+  });
+}
+
+function renombrarMeta_(viejo, nuevo) {
+  // Movimientos de ahorro: columna Meta y el ID de los aportes confirmados (A-AAAA-MM-META)
+  const ah = hoja_(HOJAS.AHO), ha = encabezados_(HOJAS.AHO), ja = ha.indexOf('Meta');
+  if (ah.getLastRow() > 1 && ja >= 0) {
+    const n = ah.getLastRow() - 1;
+    const ids = ah.getRange(2, 1, n, 1).getValues(), metas = ah.getRange(2, ja + 1, n, 1).getValues();
+    let cambio = false;
+    metas.forEach((r, i) => {
+      if (r[0] !== viejo) return;
+      r[0] = nuevo; cambio = true;
+      const id = String(ids[i][0]);
+      if (/^A-\d{4}-\d{2}-/.test(id) && id.slice(10) === viejo) ids[i][0] = id.slice(0, 10) + nuevo;
+    });
+    if (cambio) { ah.getRange(2, 1, n, 1).setValues(ids); ah.getRange(2, ja + 1, n, 1).setValues(metas); }
+  }
+  // Presupuesto: pagos desde ahorros de todos los meses
+  const ps = hoja_(HOJAS.PRES), hp = encabezados_(HOJAS.PRES), jp = hp.indexOf('Meta');
+  if (ps.getLastRow() > 1 && jp >= 0) {
+    const r = ps.getRange(2, jp + 1, ps.getLastRow() - 1, 1);
+    const v = r.getValues();
+    if (v.some(x => x[0] === viejo)) r.setValues(v.map(x => [x[0] === viejo ? nuevo : x[0]]));
+  }
 }
 
 /* ---------- Cuentas: alta y baja ---------- */

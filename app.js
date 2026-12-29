@@ -515,9 +515,9 @@ function vAhorros() {
     : `<button class="btn" onclick="confirmarAporte()">Confirmar aporte de ${D.mes}</button>`;
   const mesDe = a => String(a.ID).indexOf('A-') === 0 ? String(a.ID).slice(2, 9) : String(a.Fecha).slice(0, 7);
   const delMes = D.ahorros.filter(a => mesDe(a) === D.mes).sort((a, b) => String(b.Fecha).localeCompare(String(a.Fecha)));
-  return `<div class="card"><h2>Metas de ahorro (US$)</h2><table>
+  return `<div class="card"><h2>Metas de ahorro (US$) <button class="btn sm" onclick="modalMeta()">➕ Nueva meta</button></h2><table>
     <tr><th>Meta</th><th class="n">Anterior</th><th class="n">Ahorro</th><th class="n">Nuevo</th></tr>
-    ${sm.map(s => `<tr><td><b>${esc(s.meta)}</b><div class="mut">${esc(s.cuenta)}</div></td>
+    ${sm.map(s => `<tr><td><b>${esc(s.meta)}</b> <button class="ico" title="Editar meta" onclick="modalMeta('${esc(s.meta)}')">✏️</button><div class="mut">${esc(s.cuenta)}</div></td>
       <td class="n">${fmtN(s.anterior)}</td>
       <td class="n ${s.aAhorrar < 0 ? 'neg' : 'pos'}">${signoU(s.aAhorrar)}${fmtN(s.aAhorrar)}${s.manualMes ? `<div class="mut">extra ${signoU(s.manualMes)}${fmtN(s.manualMes)}</div>` : ''}</td>
       <td class="n"><b>${fmtN(s.nuevo)}</b></td></tr>`).join('')}
@@ -700,6 +700,43 @@ function crearMes() {
     if (!r || !r.ok) return toast('No se pudo crear el mes: ' + ((r && r.error) || 'error'));
     ultSync = new Date(); mostrar(r.r); toast('Mes ' + r.r.mes + ' creado');
   }).catch(() => { enLinea = false; setEstado(); toast('Sin conexión: el mes no se creó'); });
+}
+
+function modalMeta(nombre) {
+  const m = D.metas.find(x => x.Meta === nombre) || {};
+  const cuentas = [...new Set(D.cuentas.map(c => c.Cuenta).concat(m.Cuenta ? [m.Cuenta] : []))];
+  const pct = m['% del ahorro'] === undefined || m['% del ahorro'] === '' ? '' : String(Math.round(Number(m['% del ahorro']) * 10000) / 100);
+  abrir(`<h2>${nombre ? 'Editar meta' : 'Nueva meta'}</h2>
+    <label>Nombre</label><input id="tN" value="${esc(m.Meta || '')}" placeholder="Ej: MUDANZA">
+    <label>Cuenta donde se guarda</label><select id="tC"><option value="">Sin cuenta</option>${opts(cuentas, m.Cuenta)}</select>
+    <label>% del ahorro mensual</label><input id="tP" type="number" step="1" min="0" max="100" inputmode="decimal" value="${pct}" placeholder="0">
+    <label>Saldo inicial (US$)</label><input id="tS" type="number" step="0.01" inputmode="decimal" value="${m['Saldo inicial USD'] ?? ''}" placeholder="0">
+    <div class="mut">Lo que ya tenía la meta antes de los aportes y movimientos cargados en la app.${nombre ? ' Si cambiás el nombre, se actualiza también en los movimientos y en los pagos desde ahorros.' : ''}</div>
+    <div class="acc"><button class="btn sec2" onclick="cerrar()">Cancelar</button><button class="btn" onclick="guardarMeta('${esc(nombre || '')}')">${nombre ? 'Guardar' : 'Crear'}</button></div>`);
+}
+function guardarMeta(anterior) {
+  const nombre = normTxt(val('tN'));
+  const pctTxt = val('tP'), salTxt = val('tS');
+  const pct = (Number(pctTxt) || 0) / 100;
+  if (!nombre) return toast('Poné un nombre');
+  if (pct < 0 || pct > 1) return toast('El porcentaje tiene que estar entre 0 y 100');
+  if (D.metas.some(x => normTxt(x.Meta) === nombre && x.Meta !== anterior)) return toast('Ya existe una meta llamada ' + nombre);
+  const campos = { Meta: nombre, Cuenta: val('tC'), '% del ahorro': pct, 'Saldo inicial USD': salTxt === '' ? 0 : Number(salTxt) };
+  cerrar();
+  const local = anterior ? D.metas.find(x => x.Meta === anterior) : null;
+  if (local) Object.assign(local, campos); else D.metas.push(campos);
+  if (anterior && anterior !== nombre) {
+    D.ahorros.forEach(a => {
+      if (a.Meta !== anterior) return;
+      a.Meta = nombre;
+      const id = String(a.ID);
+      if (/^A-\d{4}-\d{2}-/.test(id) && id.slice(10) === anterior) a.ID = id.slice(0, 10) + nombre;
+    });
+    D.items.forEach(i => { if (i.Meta === anterior) i.Meta = nombre; });
+  }
+  render();
+  enviar('guardarMeta', [{ anterior: anterior || '', meta: nombre, cuenta: campos.Cuenta, pct: pct, saldo: campos['Saldo inicial USD'], nuevo: !anterior }]);
+  toast(anterior ? 'Meta guardada' : 'Meta ' + nombre + ' creada');
 }
 
 function modalCuenta() {
